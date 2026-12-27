@@ -1,5 +1,5 @@
 """EVDS'den Yİ-ÜFE (2003=100) çeker, data.json'u günceller. Anahtar: EVDS_API_KEY ortam değişkeni."""
-import datetime, json, os, ssl, sys, urllib.request
+import datetime, json, os, ssl, sys, urllib.error, urllib.request
 
 SERI = "TP.TUFE1YI.T1"
 DOSYA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.json")
@@ -11,8 +11,11 @@ def cek(anahtar):
     ctx = ssl.create_default_context()
     ctx.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
     istek = urllib.request.Request(url, headers={"key": anahtar, "User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(istek, context=ctx, timeout=60) as r:
-        return json.load(r)["items"]
+    try:
+        with urllib.request.urlopen(istek, context=ctx, timeout=60) as r:
+            return json.load(r)["items"]
+    except urllib.error.HTTPError as h:
+        sys.exit(f"EVDS {h.code}: {h.read().decode('utf-8', 'replace')[:600]}\nAdres: {url}")
 
 def birlestir(veri, kayitlar):
     """Yeni ya da düzeltilmiş ayları ekler; değişen ayların listesini döner."""
@@ -39,7 +42,7 @@ def birlestir(veri, kayitlar):
     return degisen
 
 if __name__ == "__main__":
-    anahtar = os.environ.get("EVDS_API_KEY")
+    anahtar = os.environ.get("EVDS_API_KEY", "").strip()
     if not anahtar:
         sys.exit("EVDS_API_KEY tanımlı değil")
     with open(DOSYA, encoding="utf-8") as f:
